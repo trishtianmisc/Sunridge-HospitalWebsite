@@ -4,203 +4,225 @@
    let   -> block-scoped, a value that can change
    const -> block-scoped, a binding that is not reassigned
    ============================================================= */
-var hospitalName = "MedCare General Hospital";
+var facilityName = "Sunridge Medical Center";
 
-const OPENING_HOUR = 7;       // 7 AM
-const CLOSING_HOUR = 19;      // 7 PM
-const BASE_CONSULT_FEE = 300; // ₱300 base consultation fee
+const OPENS_AT = 8;       // 8 AM
+const CLOSES_AT = 18;     // 6 PM
+const FALLBACK_FEE = 300; // ₱300 when no department matches
 
-let patientsSeenToday = 128;
-let doctorsOnDuty = 9;
-let bedsAvailable = 14;
-let selectedDoctorFilter = "All";
+let patientTally = 96;
+let staffOnDuty = 7;
+let bedsFree = 22;
+let activeSpecialty = "All";
 
 /* =============================================================
    2 & 3. OBJECTS + ARRAYS
    Each department and doctor is an object inside an array.
-   The page loops through these arrays to build its cards.
+   The page loops through these arrays to print its cards.
    ============================================================= */
-const departments = [
+const departmentList = [
   {
-    id: "cardiology",
-    name: "Cardiology",
-    description: "Heart health checks, ECGs, and ongoing cardiac care.",
-    fee: 500
+    id: "family",
+    name: "Family Medicine",
+    blurb: "Everyday checkups, sick visits, and referrals for all ages.",
+    fee: 300,
+    icon: "home"
   },
   {
     id: "pediatrics",
     name: "Pediatrics",
-    description: "Check-ups, vaccinations, and care for infants to teens.",
+    blurb: "Vaccines, growth tracking, and care from newborn to teen.",
     fee: 350,
-    icon: "child"
+    icon: "baby"
   },
   {
-    id: "orthopedics",
-    name: "Orthopedics",
-    description: "Bone, joint, and muscle injuries and rehabilitation.",
-    fee: 450,
-    icon: "bone"
+    id: "cardiology",
+    name: "Cardiology",
+    blurb: "Heart screenings, ECGs, and long-term cardiac follow-up.",
+    fee: 500,
+    icon: "pulse"
+  },
+  {
+    id: "neurology",
+    name: "Neurology",
+    blurb: "Headache, memory, and nervous-system assessments.",
+    fee: 550,
+    icon: "spiral"
   },
   {
     id: "dermatology",
     name: "Dermatology",
-    description: "Skin, hair, and nail conditions and treatments.",
+    blurb: "Treatment for rashes, acne, and chronic skin conditions.",
     fee: 400,
-    icon: "skin"
+    icon: "drop"
   },
   {
-    id: "general",
-    name: "General Medicine",
-    description: "Everyday illnesses, checkups, and referrals.",
-    fee: 300,
-    icon: "cross"
-  },
-  {
-    id: "dental",
-    name: "Dental Care",
-    description: "Cleanings, extractions, and general dental checkups.",
-    fee: 350,
-    icon: "tooth"
+    id: "orthopedics",
+    name: "Orthopedics",
+    blurb: "Joint pain, sports injuries, and rehabilitation plans.",
+    fee: 450,
+    icon: "joint"
   }
 ];
 
-const doctors = [
-  { name: "Dr. Ana Reyes", specialty: "Cardiology", initials: "AR", available: true, bio: "12 years in cardiac care, focused on preventive heart health." },
-  { name: "Dr. Miguel Santos", specialty: "Pediatrics", initials: "MS", available: true, bio: "Loves working with kids; specializes in early childhood care." },
-  { name: "Dr. Liza Fernandez", specialty: "Orthopedics", initials: "LF", available: false, bio: "Sports injury specialist and joint-replacement surgeon." },
-  { name: "Dr. Paolo Cruz", specialty: "Dermatology", initials: "PC", available: true, bio: "Treats skin conditions from acne to chronic dermatitis." },
-  { name: "Dr. Grace Villanueva", specialty: "General Medicine", initials: "GV", available: true, bio: "Family medicine physician for all-ages primary care." },
-  { name: "Dr. Ramon Diaz", specialty: "Dental Care", initials: "RD", available: true, bio: "General dentistry with a focus on painless procedures." },
-  { name: "Dr. Carla Mendoza", specialty: "Cardiology", initials: "CM", available: false, bio: "Interventional cardiologist handling complex cardiac cases." },
-  { name: "Dr. Ben Aquino", specialty: "Pediatrics", initials: "BA", available: true, bio: "Pediatric care with an emphasis on developmental checkups." }
+const doctorList = [
+  { fullName: "Dr. Marco Lim", specialty: "Family Medicine", tag: "ML", onLeave: false, about: "Ten years in general practice with a focus on preventive care." },
+  { fullName: "Dr. Sofia Reyes", specialty: "Pediatrics", tag: "SR", onLeave: false, about: "Cares for newborns through teens; keen on wellness visits." },
+  { fullName: "Dr. Daniel Ocampo", specialty: "Cardiology", tag: "DO", onLeave: false, about: "Interventional cardiologist experienced in complex cardiac cases." },
+  { fullName: "Dr. Nina Villareal", specialty: "Neurology", tag: "NV", onLeave: true, about: "Migraine management and memory-disorder assessments." },
+  { fullName: "Dr. Paolo Garcia", specialty: "Dermatology", tag: "PG", onLeave: false, about: "Treats acne, eczema, and other long-term skin concerns." },
+  { fullName: "Dr. Kaye Fernandez", specialty: "Orthopedics", tag: "KF", onLeave: false, about: "Sports-medicine surgeon focused on knees and shoulders." },
+  { fullName: "Dr. Ivan Cortez", specialty: "Family Medicine", tag: "IC", onLeave: true, about: "Chronic-disease management and adult wellness checks." },
+  { fullName: "Dr. Leah Torres", specialty: "Pediatrics", tag: "LT", onLeave: false, about: "Developmental pediatrics and childhood allergy care." }
 ];
 
-// Booking objects are kept in memory for this browser session only.
-const appointments = [];
+// SINGLETON: one shared booking store for this page session.
+// The private array cannot be replaced or accessed directly from outside.
+const bookingStore = (function createBookingStore() {
+  const bookings = [];
+
+  return {
+    add(booking) {
+      bookings.push(booking);
+    },
+    getAll() {
+      return [...bookings];
+    }
+  };
+})();
 
 /* =============================================================
-   4. FUNCTIONS — render the interface from the data above
+   4. FUNCTIONS — print the interface from the data above
+   Each name says exactly what it does.
    ============================================================= */
-function deptIconSvg(icon) {
-  const icons = {
-    heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
-    child: '<circle cx="12" cy="7" r="3.2"/><path d="M6 21c0-3.3 2.7-6 6-6s6 2.7 6 6"/>',
-    bone: '<path d="M17 6.5c1-1 2.6-1 3.5 0 1 1 1 2.5 0 3.5.3.3.7 0 1 1 1 2.5 0 3.5-1 3.5-1 1-2.5 1-3.5 0L7 6c-1-1-2.5-1-3.5 0-1 1-1 2.5 0 3.5-1 1-1 2.5 0 3.5s2.5 1 3.5 0Z"/>',
-    skin: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
-    cross: '<path d="M12 5v14M5 12h14"/>',
-    tooth: '<path d="M8 3c1.2 0 1.7 1 2.6 1s1.7-1 2.6-1c2.4 0 3.8 2.1 3.8 4.8 0 3-1.2 5-1.9 8.4-.3 1.6-1 2.8-2 2.8s-1.4-1.7-1.7-3.4c-.2-1.2-.6-1.7-1.4-1.7s-1.2.5-1.4 1.7c-.3 1.7-.7 3.4-1.7 3.4s-1.7-1.2-2-2.8C4.2 12.8 3 10.8 3 7.8 3 5.1 5.6 3 8 3Z"/>'
+
+/* --- Page setup --- */
+// Gets the SVG picture for a department (falls back to the pulse icon).
+function getDepartmentIcon(iconName) {
+  const shapes = {
+    home: '<path d="M4 11 12 4l8 7"/><path d="M6.5 10v10h11V10"/><path d="M10 20v-5h4v5"/>',
+    baby: '<circle cx="12" cy="12" r="8"/><path d="M9 10.5h.01M15 10.5h.01"/><path d="M9.5 14.5c1.5 1.4 3.5 1.4 5 0"/>',
+    pulse: '<path d="M3 12h4l2-5 3.5 11L15 12h6"/>',
+    spiral: '<path d="M12 4a8 8 0 1 0 8 8"/><path d="M12 8.5a3.5 3.5 0 1 1 3.5 3.5"/><path d="M12 12h3.5"/>',
+    drop: '<path d="M12 3.5s6 6.3 6 10.2A6 6 0 0 1 6 13.7C6 9.8 12 3.5 12 3.5Z"/>',
+    joint: '<circle cx="7.5" cy="7.5" r="2.6"/><circle cx="16.5" cy="16.5" r="2.6"/><path d="M9.4 9.4 14.6 14.6"/>'
   };
-  return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[icon] || icons.cross}</svg>`;
+  return `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[iconName] || shapes.pulse}</svg>`;
 }
 
-function renderDepartments() {
+// Shows all 6 department cards by looping over departmentList.
+function showDepartments() {
   const grid = document.getElementById("dept-grid");
-  grid.innerHTML = "";
-  departments.forEach(function (dept) {
-    const card = document.createElement("div");
-    card.className = "dept-card";
-    card.innerHTML = `
-      <div class="dept-icon">${deptIconSvg(dept.icon)}</div>
-      <h3>${dept.name}</h3>
-      <p>${dept.description}</p>
-      <div class="dept-meta">Consultation from ₱${dept.fee}</div>
-    `;
-    grid.appendChild(card);
-  });
+  grid.innerHTML = departmentList.map((dept) => `
+      <article class="dept">
+        <span class="dept__icon">${getDepartmentIcon(dept.icon)}</span>
+        <h3>${dept.name}</h3>
+        <p>${dept.blurb}</p>
+        <span class="dept__fee">Consults from ₱${dept.fee}</span>
+      </article>`).join("");
 }
 
-function populateDepartmentSelect() {
+// Puts the departments into the dropdown menu.
+function fillDepartmentDropdown() {
   const select = document.getElementById("patient-dept");
-  departments.forEach((dept) => {
+  for (const dept of departmentList) {
     const option = document.createElement("option");
     option.value = dept.id;
     option.textContent = dept.name;
     select.appendChild(option);
-  });
+  }
 }
 
-function renderFilters() {
+// Shows the specialty filter buttons (All + every specialty found).
+function showFilterButtons() {
   const row = document.getElementById("filter-row");
-  const specialties = ["All", ...new Set(doctors.map((doc) => doc.specialty))];
+  const specialties = ["All", ...new Set(doctorList.map((doc) => doc.specialty))];
   row.innerHTML = "";
-  specialties.forEach((spec) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "filter-btn" + (spec === selectedDoctorFilter ? " active" : "");
-    btn.textContent = spec;
-    btn.setAttribute("aria-pressed", String(spec === selectedDoctorFilter));
-    btn.addEventListener("click", () => {
-      selectedDoctorFilter = spec;
-      renderFilters();
-      renderDoctors();
-      // Keep keyboard focus on the chosen filter after rebuilding the buttons.
-      Array.from(row.children).find((button) => button.textContent === spec).focus({ preventScroll: true });
+  for (const specialty of specialties) {
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "chip" + (specialty === activeSpecialty ? " chip--active" : "");
+    pill.textContent = specialty;
+    pill.setAttribute("aria-pressed", String(specialty === activeSpecialty));
+    pill.addEventListener("click", () => {
+      activeSpecialty = specialty;
+      showFilterButtons();
+      showDoctors();
+      // Keep keyboard focus on the chosen pill after the list rebuilds.
+      const focused = Array.from(row.children).find((btn) => btn.textContent === specialty);
+      if (focused) focused.focus({ preventScroll: true });
     });
-    row.appendChild(btn);
-  });
+    row.appendChild(pill);
+  }
 }
 
-function renderDoctors() {
+// Shows the doctor cards, filtered by the chosen specialty.
+function showDoctors() {
   const grid = document.getElementById("doctor-grid");
-  const visibleDoctors = selectedDoctorFilter === "All"
-    ? doctors
-    : doctors.filter((doc) => doc.specialty === selectedDoctorFilter);
+  const shown = activeSpecialty === "All"
+    ? doctorList
+    : doctorList.filter((doc) => doc.specialty === activeSpecialty);
   grid.innerHTML = "";
-  if (visibleDoctors.length === 0) {
-    grid.innerHTML = '<p class="empty-note">No doctors found for this specialty right now.</p>';
+  if (shown.length === 0) {
+    grid.innerHTML = '<p class="note">No doctors listed under this specialty right now.</p>';
     return;
   }
-  visibleDoctors.forEach((doc) => {
-    const card = document.createElement("div");
-    card.className = "doctor-card";
+  for (const doc of shown) {
+    const card = document.createElement("article");
+    card.className = "doc";
     card.innerHTML = `
-      <div class="doctor-avatar">${doc.initials}</div>
-      <h3>${doc.name}</h3>
-      <div class="doctor-spec">${doc.specialty}</div>
-      <p>${doc.bio}</p>
-      <div class="doctor-avail">
-        <span class="dot ${doc.available ? "" : "busy"}"></span>
-        ${doc.available ? "Available today" : "Fully booked today"}
-      </div>
-    `;
+      <span class="doc__avatar">${doc.tag}</span>
+      <h3>${doc.fullName}</h3>
+      <p class="doc__spec">${doc.specialty}</p>
+      <p class="doc__bio">${doc.about}</p>
+      <p class="doc__status"><span class="dot${doc.onLeave ? " dot--busy" : ""}"></span>${doc.onLeave ? "Fully booked today" : "Available today"}</p>`;
     grid.appendChild(card);
-  });
+  }
 }
 
-/* Recovered from visible reference source, lines 211–361. */
+/* --- Fees & booking --- */
+// Gets the fee for a chosen department (₱300 fallback if not found).
 function getDepartmentFee(deptId) {
-  const found = departments.find((dept) => dept.id === deptId);
-  return found ? found.fee : BASE_CONSULT_FEE;
+  const match = departmentList.find((dept) => dept.id === deptId);
+  return match ? match.fee : FALLBACK_FEE;
 }
+
+// Turns a number into ₱1,000 format.
 function formatFee(amount) {
   return "₱" + amount.toLocaleString("en-PH");
 }
-function generateBookingId() {
+
+// Makes a booking reference like SMC-261031-42.
+function generateBookingID() {
   const now = new Date();
-  const stamp = now.getTime().toString().slice(-6);
-  return "MC-" + stamp;
+  const ymd = String(now.getFullYear()).slice(-2)
+    + String(now.getMonth() + 1).padStart(2, "0")
+    + String(now.getDate()).padStart(2, "0");
+  const tail = String(Math.floor(Math.random() * 90) + 10);
+  return `SMC-${ymd}-${tail}`;
 }
-function validateForm(values) {
-  let isValid = true;
-  toggleFieldError("field-name", values.name.trim().length === 0);
-  toggleFieldError("field-dept", values.dept === "");
-  toggleFieldError("field-date", values.date === "");
-  if (values.name.trim().length === 0) isValid = false;
-  if (values.dept === "") isValid = false;
-  if (values.date === "") isValid = false;
-  return isValid;
+
+// FACTORY: creates a consistently shaped booking object from form values.
+function createBooking(values, department) {
+  return {
+    id: generateBookingID(),
+    patient: values.name.trim(),
+    department: department ? department.name : "Family Medicine",
+    date: values.date,
+    fee: department ? department.fee : FALLBACK_FEE,
+    placedAt: new Date().toISOString()
+  };
 }
-function toggleFieldError(fieldId, hasError) {
-  const field = document.getElementById(fieldId);
-  field.classList.toggle("invalid", hasError);
-  field.querySelector("input, select").setAttribute("aria-invalid", String(hasError));
-}
+
+// Updates the fee shown on the page when the department changes.
 function updateFeeDisplay() {
   const deptId = document.getElementById("patient-dept").value;
   const fee = deptId ? getDepartmentFee(deptId) : 0;
   document.getElementById("fee-display").textContent = formatFee(fee);
 }
-function handleAppointmentSubmit(event) {
+
+// Runs when the form is submitted — validates, then saves the booking.
+function handleFormSubmit(event) {
   event.preventDefault();
   const values = {
     name: document.getElementById("patient-name").value,
@@ -208,70 +230,105 @@ function handleAppointmentSubmit(event) {
     date: document.getElementById("patient-date").value
   };
   if (!validateForm(values)) return;
-  const deptObj = departments.find((d) => d.id === values.dept);
-  const booking = {
-    id: generateBookingId(),
-    patientName: values.name.trim(),
-    department: deptObj.name,
-    date: values.date,
-    fee: deptObj.fee,
-    bookedAt: new Date().toISOString()
-  };
-  appointments.push(booking);
-  showConfirmation(booking);
-  updateHeroStats();
+  const dept = departmentList.find((d) => d.id === values.dept);
+  const booking = createBooking(values, dept);
+  bookingStore.add(booking);
+  showBookingSummary(booking);
+  addOnePatient();
 }
-function showConfirmation(booking) {
+
+// Prints the booking details on the receipt.
+function showBookingSummary(booking) {
   document.getElementById("confirm-empty").style.display = "none";
   const body = document.getElementById("confirm-body");
   body.classList.add("show");
-  document.getElementById("c-name").textContent = booking.patientName;
+  document.getElementById("c-name").textContent = booking.patient;
   document.getElementById("c-dept").textContent = booking.department;
   document.getElementById("c-date").textContent = formatDate(booking.date);
   document.getElementById("c-fee").textContent = formatFee(booking.fee);
-  document.getElementById("c-id").textContent = "Booking reference: " + booking.id;
+  document.getElementById("c-id").textContent = "Reference no. " + booking.id;
 }
+
+/* --- Validation & formatting --- */
+// Shows or hides the red error message on a field.
+function markFieldError(fieldId, hasError) {
+  const field = document.getElementById(fieldId);
+  field.classList.toggle("invalid", hasError);
+  field.querySelector("input, select").setAttribute("aria-invalid", String(hasError));
+}
+
+// Checks the form — returns true only if every field is filled.
+function validateForm(values) {
+  const problems = [];
+  const nameMissing = values.name.trim() === "";
+  const deptMissing = values.dept === "";
+  const dateMissing = values.date === "";
+  markFieldError("field-name", nameMissing);
+  markFieldError("field-dept", deptMissing);
+  markFieldError("field-date", dateMissing);
+  if (nameMissing) problems.push("name");
+  if (deptMissing) problems.push("department");
+  if (dateMissing) problems.push("date");
+  return problems.length === 0;
+}
+
+// Turns 2026-10-31 into October 31, 2026.
 function formatDate(isoDate) {
   const date = new Date(isoDate + "T00:00:00");
-  const options = { year: "numeric", month: "long", day: "numeric" };
-  return date.toLocaleDateString("en-US", options);
+  return date.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
 }
-function updateHeroStats() {
-  patientsSeenToday += 1;
-  renderHeroStats();
+
+/* --- Stats & status --- */
+// Adds 1 to the patients-seen counter and refreshes the strip.
+function addOnePatient() {
+  patientTally += 1;
+  showStats();
 }
-function renderHeroStats() {
-  document.getElementById("stat-patients").textContent = patientsSeenToday;
-  document.getElementById("stat-doctors").textContent = doctorsOnDuty;
-  document.getElementById("stat-beds").textContent = bedsAvailable;
+
+// Shows the 4 numbers in the stats strip (including today's date).
+function showStats() {
+  document.getElementById("stat-patients").textContent = patientTally;
+  document.getElementById("stat-doctors").textContent = staffOnDuty;
+  document.getElementById("stat-beds").textContent = bedsFree;
   const today = new Date();
-  const options = { weekday: "long", year: "numeric", month: "long", day: "numeric" };
-  document.getElementById("stat-date").textContent = today.toLocaleDateString("en-US", options);
+  document.getElementById("stat-date").textContent = today.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric"
+  });
 }
-function isHospitalOpenNow() {
-  const currentHour = new Date().getHours();
-  return currentHour >= OPENING_HOUR && currentHour < CLOSING_HOUR;
+
+// Returns true if the time is between 8 AM and 6 PM.
+function isHospitalOpen() {
+  const hour = new Date().getHours();
+  return hour >= OPENS_AT && hour < CLOSES_AT;
 }
-function renderStatus() {
-  const statusText = document.getElementById("status-text");
-  statusText.textContent = isHospitalOpenNow()
-    ? "All departments operational"
-    : "Outpatient closed — emergency care only";
+
+// Shows "open" or "closed" under the clinic status.
+function showStatus() {
+  document.getElementById("status-text").textContent = isHospitalOpen()
+    ? "Front desk open — walk-ins welcome"
+    : "Clinic closed — emergency care only";
 }
-function renderFooterYear() {
+
+// Puts the current year in the footer.
+function showCurrentYear() {
   document.getElementById("year").textContent = new Date().getFullYear();
 }
-function init() {
-  document.title = hospitalName + " — Book an Appointment";
-  renderHeroStats();
-  renderStatus();
-  renderDepartments();
-  populateDepartmentSelect();
-  renderFilters();
-  renderDoctors();
-  renderFooterYear();
-  document.getElementById("patient-dept").addEventListener("change", updateFeeDisplay);
-  document.getElementById("appointment-form").addEventListener("submit", handleAppointmentSubmit);
-}
-document.addEventListener("DOMContentLoaded", init);
 
+// Starts the whole page — runs all the other functions once.
+function startPage() {
+  document.title = facilityName + " — Book a Visit";
+  showStats();
+  showStatus();
+  showDepartments();
+  fillDepartmentDropdown();
+  showFilterButtons();
+  showDoctors();
+  showCurrentYear();
+  document.getElementById("patient-dept").addEventListener("change", updateFeeDisplay);
+  document.getElementById("appointment-form").addEventListener("submit", handleFormSubmit);
+}
+
+document.addEventListener("DOMContentLoaded", startPage);

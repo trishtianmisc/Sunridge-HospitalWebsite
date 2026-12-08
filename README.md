@@ -1,19 +1,20 @@
-# MedCare General Hospital
+# Sunridge Medical Center
 
-A plain HTML, CSS, and JavaScript recreation of the supplied `0823(1).mp4` project.
+A warm-minimal hospital booking page built with plain HTML, CSS, and JavaScript for a JavaScript basics course. Fixed dark sidebar navigation with a scrolling content pane, cream and terracotta styling, no frameworks, no build step.
 
 ## Run
 
-Open `index.html` in your browser, or open this folder in VS Code and use **Open with Live Server** on `index.html`. No installation, build step, internet connection, or database is needed.
+Open `index.html` in your browser, or open this folder in VS Code and use **Open with Live Server** on `index.html`. No installation, internet connection, or database is needed.
 
 ## Files
 
-- `index.html`: navigation, hero, department and doctor sections, booking form, and footer.
-- `style.css`: reference styling and responsive phone/tablet layouts.
-- `script.js`: variables, department and doctor object arrays, rendering functions, filters, fees, validation, and appointment confirmation.
+- `index.html`: fixed sidebar (logo, nav, hours, booking button) plus the scrolling pane — hero with hours panel, statistics strip, department and doctor sections, booking form with receipt-style summary, and footer. On phones the sidebar collapses into a top bar.
+- `style.css`: cream + terracotta palette with responsive phone/tablet layouts and reduced-motion support.
+- `script.js`: variables, department and doctor object arrays, render functions, specialty filters, fee lookup, form validation, and booking confirmation. It also demonstrates the **factory pattern** (`createBooking`) for creating booking objects and the **singleton pattern** (`bookingStore`) for keeping one shared, private booking list during the browser session.
 
-The readable JavaScript in the recording was transcribed, including the six departments, eight doctor profiles, prices, status logic, and booking functions. HTML and CSS were reconstructed from the visible page; source not visible in the recording cannot be guaranteed identical. Keyboard focus and accessible form feedback have also been included.
+## Behavior notes
 
-The date, year, and outpatient status use the browser's current local time, as in the original. Outpatient hours are 7 AM–7 PM. The initial statistics are the original demo values (128 patients, 9 doctors on duty, 14 beds), even though the directory lists eight profiles.
-
-Bookings are demonstration data held only in memory and cleared on reload. A successful booking displays its reference, patient, department, date, and fee and increases the patient counter. It does not make a real appointment.
+- Outpatient hours are 8:00 AM to 6:00 PM; the status, date, and year use the browser's current local time.
+- Bookings are demonstration data held only in memory and cleared on reload.
+- The booking factory creates each booking with the same fields; the singleton store is the one shared place that keeps those bookings for this page session.
+- A successful booking shows its reference (`SMC-` prefix), patient, department, date, and fee, and increments the patient counter. It does not make a real appointment.
